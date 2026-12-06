@@ -39,7 +39,7 @@ runs:
         shell: /bin/bash -o errexit -o pipefail -o xtrace {0}
         run: |
           sudo apt-get update
-          sudo apt-get install --download-only -y --no-install-recommends \
+          sudo apt-get install --download-only --yes --no-install-recommends \
             asciidoctor \
             cmake \
             dbus-x11 \
@@ -87,7 +87,7 @@ runs:
 
       - name: Install downloaded packages
         shell: /bin/bash -o errexit -o pipefail -o xtrace {0}
-        run: sudo dpkg -i /var/cache/apt/archives/*.deb
+        run: sudo apt-get install --yes --no-download --no-install-recommends /var/cache/apt/archives/*.deb
 
       - name: Install Lua using upstream default
         if: inputs.lua-version == ''
