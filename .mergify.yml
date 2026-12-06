@@ -10,7 +10,7 @@ shared:
     - check-success = fixed-lgi-lua5.2
     - check-success = lua5.1
     - check-success = main
-    - status-success = codecov/patch
+    - check-success = codecov/patch
 
 pull_request_rules:
   - name: dismiss stale reviews on update
