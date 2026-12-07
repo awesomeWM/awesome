@@ -122,6 +122,8 @@ struct client_t
     bool sticky;
     /** True if the client should be kept mapped when banned */
     bool keep_mapped;
+    /** True if the frame is currently kept mapped outside of the viewport */
+    bool parked;
     /** Has urgency hint */
     bool urgent;
     /** True if the client is hidden */

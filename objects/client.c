@@ -1794,6 +1794,8 @@ void client_ban_unfocus(client_t *c)
         client_unfocus(c);
 }
 
+static void client_geometry_refresh(void);
+
 /** Ban client and move it out of the viewport.
  * \param c The client.
  */
@@ -1804,9 +1806,9 @@ client_ban(client_t *c)
     {
         if(c->keep_mapped && !c->minimized && !c->hidden)
         {
-            uint32_t off[2] = { (uint32_t)-30000, (uint32_t)-30000 };
-            xcb_configure_window(globalconf.connection, c->frame_window,
-                                 XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, off);
+            c->parked = true;
+            client_geometry_refresh();
+
             c->isbanned = true;
 
             client_ban_unfocus(c);
@@ -1976,6 +1978,12 @@ client_geometry_refresh(void)
         /* Compute the client window's and frame window's geometry */
         area_t geometry = c->geometry;
         area_t real_geometry = c->geometry;
+        if (c->parked)
+        {
+            /* Just outside the top left corner of the root window */
+            geometry.x = -(geometry.width + 2 * c->border_width);
+            geometry.y = -(geometry.height + 2 * c->border_width);
+        }
         if (!c->fullscreen)
         {
             if ((real_geometry.width < c->titlebar[CLIENT_TITLEBAR_LEFT].size
@@ -2692,6 +2700,14 @@ client_set_keep_mapped(lua_State *L, int cidx, bool s)
     if(c->keep_mapped != s)
     {
         c->keep_mapped = s;
+        if(!s && c->parked)
+        {
+            /* Still banned, so fall back to being unmapped */
+            client_ignore_enterleave_events();
+            xcb_unmap_window(globalconf.connection, c->frame_window);
+            client_restore_enterleave_events();
+            c->parked = false;
+        }
         banning_need_update();
         luaA_object_emit_signal(L, cidx, "property::keep_mapped", 0);
     }
@@ -2943,12 +2959,10 @@ client_unban(client_t *c)
         xcb_map_window(globalconf.connection, c->frame_window);
         client_restore_enterleave_events();
 
-        if(c->keep_mapped && !c->minimized && !c->hidden)
+        if(c->parked)
         {
-            uint32_t pos[2] = { (uint32_t)c->geometry.x,
-                                (uint32_t)c->geometry.y };
-            xcb_configure_window(globalconf.connection, c->frame_window,
-                                 XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, pos);
+            c->parked = false;
+            client_geometry_refresh();
         }
 
         c->isbanned = false;
