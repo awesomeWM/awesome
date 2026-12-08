@@ -1235,15 +1235,30 @@ lua_class_t client_class;
  */
 
 /**
- * Keep the client mapped when it is banned.
+ * Keep the client mapped while its tags are not selected.
  *
- * Instead of being unmapped, the client is moved outside the viewport. This
- * allows compositors (for example Xcomposite) to keep capturing the window.
+ * Normally, AwesomeWM unmaps clients when none of their tags are selected.
+ * Screen sharing and recording software can't capture an unmapped window, so
+ * the stream turns black or freezes when you switch to another tag.
+ *
+ * When this property is `true`, the client is moved off-screen instead, so it
+ * can still be captured. It is moved back once one of its tags is selected.
+ *
+ * For example, to keep sharing the focused client while using another tag:
+ *
+ *    client.focus.keep_mapped = true
+ *
+ * Please note that:
+ *
+ * * Minimized and hidden clients are still unmapped.
+ * * The client may keep rendering while off-screen, which can use more CPU,
+ *   GPU and battery. It is better to only enable this when needed.
  *
  * @property keep_mapped
  * @tparam[opt=false] boolean keep_mapped
  * @propemits false false
- * @see sticky
+ * @see minimized
+ * @see hidden
  */
 
 /**
@@ -1539,6 +1554,7 @@ static area_t titlebar_get_area(client_t *c, client_titlebar_t bar);
 static drawable_t *titlebar_get_drawable(lua_State *L, client_t *c, int cl_idx, client_titlebar_t bar);
 static void client_resize_do(client_t *c, area_t geometry);
 static void client_set_maximized_common(lua_State *L, int cidx, bool s, const char* type, const int val);
+static void client_geometry_refresh(void);
 
 /** Collect a client.
  * \param L The Lua VM state.
@@ -1794,35 +1810,36 @@ void client_ban_unfocus(client_t *c)
         client_unfocus(c);
 }
 
-static void client_geometry_refresh(void);
-
 /** Ban client and move it out of the viewport.
  * \param c The client.
  */
 void
 client_ban(client_t *c)
 {
-    if(!c->isbanned)
+    bool park = c->keep_mapped && !c->minimized && !c->hidden;
+
+    if(c->isbanned && c->parked == park)
+        return;
+
+    c->isbanned = true;
+
+    if(park)
     {
-        if(c->keep_mapped && !c->minimized && !c->hidden)
-        {
-            c->parked = true;
-            client_geometry_refresh();
-
-            c->isbanned = true;
-
-            client_ban_unfocus(c);
-            return;
-        }
-
-        client_ignore_enterleave_events();
-        xcb_unmap_window(globalconf.connection, c->frame_window);
-        client_restore_enterleave_events();
-
-        c->isbanned = true;
-
-        client_ban_unfocus(c);
+        /* Move the frame away before mapping it, so that it never flashes */
+        c->parked = true;
+        client_geometry_refresh();
     }
+
+    client_ignore_enterleave_events();
+    if(park)
+        xcb_map_window(globalconf.connection, c->frame_window);
+    else
+        xcb_unmap_window(globalconf.connection, c->frame_window);
+    client_restore_enterleave_events();
+
+    c->parked = park;
+
+    client_ban_unfocus(c);
 }
 
 /** This is part of The Bob Marley Algorithm: we ignore enter and leave window
@@ -2700,14 +2717,6 @@ client_set_keep_mapped(lua_State *L, int cidx, bool s)
     if(c->keep_mapped != s)
     {
         c->keep_mapped = s;
-        if(!s && c->parked)
-        {
-            /* Still banned, so fall back to being unmapped */
-            client_ignore_enterleave_events();
-            xcb_unmap_window(globalconf.connection, c->frame_window);
-            client_restore_enterleave_events();
-            c->parked = false;
-        }
         banning_need_update();
         luaA_object_emit_signal(L, cidx, "property::keep_mapped", 0);
     }
