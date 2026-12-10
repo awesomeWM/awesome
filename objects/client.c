@@ -4423,6 +4423,47 @@ luaA_client_set_shape_input(lua_State *L, client_t *c)
     return 0;
 }
 
+/* Ask the X server about the client's windows. This is only meant for the
+ * tests, since awesome's own state is what they want to check against.
+ * Returns whether the frame and the client window are mapped, and the
+ * position of the frame.
+ */
+static int
+luaA_client_x11_state(lua_State *L)
+{
+    client_t *c = luaA_checkudata(L, 1, &client_class);
+    xcb_get_window_attributes_cookie_t frame_c =
+        xcb_get_window_attributes(globalconf.connection, c->frame_window);
+    xcb_get_window_attributes_cookie_t window_c =
+        xcb_get_window_attributes(globalconf.connection, c->window);
+    xcb_get_geometry_cookie_t geom_c =
+        xcb_get_geometry(globalconf.connection, c->frame_window);
+    xcb_get_window_attributes_reply_t *frame =
+        xcb_get_window_attributes_reply(globalconf.connection, frame_c, NULL);
+    xcb_get_window_attributes_reply_t *window =
+        xcb_get_window_attributes_reply(globalconf.connection, window_c, NULL);
+    xcb_get_geometry_reply_t *geom =
+        xcb_get_geometry_reply(globalconf.connection, geom_c, NULL);
+
+    if(!frame || !window || !geom)
+    {
+        p_delete(&frame);
+        p_delete(&window);
+        p_delete(&geom);
+        return 0;
+    }
+
+    lua_pushboolean(L, frame->map_state != XCB_MAP_STATE_UNMAPPED);
+    lua_pushboolean(L, window->map_state != XCB_MAP_STATE_UNMAPPED);
+    lua_pushinteger(L, geom->x);
+    lua_pushinteger(L, geom->y);
+
+    p_delete(&frame);
+    p_delete(&window);
+    p_delete(&geom);
+    return 4;
+}
+
 /** Get or set keys bindings for a client.
  *
  * @property keys
@@ -4578,6 +4619,7 @@ client_class_setup(lua_State *L)
         LUA_OBJECT_META(client)
         LUA_CLASS_META
         { "_keys", luaA_client_keys },
+        { "_x11_state", luaA_client_x11_state },
         { "isvisible", luaA_client_isvisible },
         { "geometry", luaA_client_geometry },
         { "apply_size_hints", luaA_client_apply_size_hints },

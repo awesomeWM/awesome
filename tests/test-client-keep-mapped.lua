@@ -8,38 +8,21 @@ local tags = screen[1].tags
 local c
 local signal_count = 0
 
-local function xwininfo(window)
-    local file = io.popen("xwininfo -tree -stats -id " .. window)
-    local result = file:read("*all")
-    file:close()
-    return result
-end
-
 -- Ask the X server about the client, because awesome always reports the
 -- position that the client has while it is visible.
 local function get_x11_state()
-    local result = xwininfo(c.window)
-    local frame = xwininfo(result:match("Parent window id: (0x%x+)"))
+    local frame_mapped, window_mapped, x, y = c:_x11_state()
 
-    if frame:match("Map State: IsUnMapped") then
+    if not frame_mapped then
         return "unmapped"
-    elseif not result:match("Map State: IsViewable") then
+    elseif not window_mapped then
         return "mapped without its content"
     end
 
-    local x = tonumber(result:match("Absolute upper%-left X:%s*(%-?%d+)"))
-    local y = tonumber(result:match("Absolute upper%-left Y:%s*(%-?%d+)"))
-    local width = tonumber(result:match("Width:%s*(%d+)"))
-    local height = tonumber(result:match("Height:%s*(%d+)"))
-
-    if x + width <= 0 and y + height <= 0 then
+    local bw = 2 * c.border_width
+    if x + c.width + bw <= 0 and y + c.height + bw <= 0 then
         return "parked"
-    end
-
-    -- Titlebars are not visible in fullscreen
-    local titlebar_size = c.fullscreen and 0 or select(2, c:titlebar_top())
-    local bw = c.border_width
-    if x == c.x + bw and y == c.y + bw + titlebar_size then
+    elseif x == c.x and y == c.y then
         return "visible"
     end
 
