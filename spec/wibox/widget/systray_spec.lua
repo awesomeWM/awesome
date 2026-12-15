@@ -225,7 +225,10 @@ describe("wibox.widget.systray", function()
             num_systray_icons = 2
             assert.is.equal(0, #widget.addon_area:get_children())
             assert.widget_fit(widget, { 100, 10 }, { 20, 10 })
-            assert.is_nil(widget:layout({}, 20, 10))
+            -- It is placed anyway, so that adding widgets updates the layout.
+            assert.widget_layout(widget, { 20, 10 }, {
+                placed(widget.addon_area, 20, 0, 0, 10)
+            })
         end)
 
         it("is displayed after the icons", function()

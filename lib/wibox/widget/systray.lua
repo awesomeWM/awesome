@@ -17,6 +17,7 @@ local capi = {
     screen = screen
 }
 local setmetatable = setmetatable
+local select = select
 local error = error
 local abs = math.abs
 
@@ -63,7 +64,7 @@ function systray:draw(context, cr, width, height)
     end
 
     -- The XEmbed icons do not use the space of the `addon_area`.
-    if addon_geometry(self, context, width, height) then
+    if select(5, addon_geometry(self, context, width, height)) then
         local w, h = xembed_fit(width, height)
         if horizontal then width = w else height = h end
     end
@@ -140,8 +141,8 @@ function xembed_fit(width, height)
     return base * rows - spacing, base * cols - spacing
 end
 
--- The position and size of the `addon_area`, which is after the XEmbed icons,
--- or nil when it is empty.
+-- The position and size of the `addon_area`, which is after the XEmbed icons.
+-- The last value is false when it is empty.
 function addon_geometry(self, context, width, height)
     if not addon_area then
         return nil
@@ -154,11 +155,11 @@ function addon_geometry(self, context, width, height)
     if horizontal then
         local aw, ah = wbase.fit_widget(self, context, addon_area,
                                         math.max(width - offset, 0), height)
-        return aw > 0 and offset, 0, aw, ah
+        return offset, 0, aw, ah, aw > 0
     end
     local aw, ah = wbase.fit_widget(self, context, addon_area,
                                     width, math.max(height - offset, 0))
-    return ah > 0 and 0, offset, aw, ah
+    return 0, offset, aw, ah, ah > 0
 end
 
 function systray:fit(context, width, height)
@@ -167,8 +168,8 @@ function systray:fit(context, width, height)
     end
 
     local w, h = xembed_fit(width, height)
-    local x, y, aw, ah = addon_geometry(self, context, width, height)
-    if not x then
+    local x, y, aw, ah, visible = addon_geometry(self, context, width, height)
+    if not visible then
         return w, h
     end
     if horizontal then
@@ -182,6 +183,8 @@ function systray:layout(context, width, height)
         return
     end
 
+    -- The `addon_area` is placed even when it is empty, so that adding widgets
+    -- to it updates the layout.
     local x, y = addon_geometry(self, context, width, height)
     if x then
         return { wbase.place_widget_at(addon_area, x, y,
@@ -285,6 +288,9 @@ function systray:get_addon_area()
     if not addon_area then
         addon_area = (horizontal and fixed.horizontal or fixed.vertical)()
         addon_area.spacing = beautiful.systray_icon_spacing or 0
+        if instance then
+            instance:emit_signal("widget::layout_changed")
+        end
     end
     return addon_area
 end

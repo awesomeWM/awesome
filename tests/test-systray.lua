@@ -2,7 +2,7 @@ local spawn = require("awful.spawn")
 local wibox = require("wibox")
 local beautiful = require("beautiful")
 
-local steps, pid1, pid2, draw_w, st = {}
+local steps, pid1, pid2, draw_w, st, addon_w = {}
 
 table.insert(steps, function()
     screen[1].mywibox:remove()
@@ -81,6 +81,49 @@ table.insert(steps, function()
     return true
 end)
 
+
+table.insert(steps, function()
+    if draw_w ~= 100 then return end
+    return true
+end)
+
+-- The addon area is displayed after the icons.
+local addon = wibox.widget.base.make_widget()
+
+function addon:fit(_, _, h)
+    return 10, h
+end
+
+function addon:draw(_, _, width)
+    addon_w = width
+end
+
+table.insert(steps, function()
+    pid1 = spawn("./test-systray")
+    return true
+end)
+
+table.insert(steps, function()
+    if draw_w ~= 95 then return end
+
+    st.addon_area:add(addon)
+    return true
+end)
+
+table.insert(steps, function()
+    -- 5px icon, 10px spacing and 10px addon.
+    if draw_w ~= 75 or addon_w ~= 10 then return end
+
+    awesome.kill(pid1, 9)
+    return true
+end)
+
+table.insert(steps, function()
+    if draw_w ~= 90 then return end
+
+    st.addon_area:reset()
+    return true
+end)
 
 table.insert(steps, function()
     if draw_w ~= 100 then return end
