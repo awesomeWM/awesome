@@ -5,6 +5,7 @@
 
 local imagebox = require("wibox.widget.imagebox")
 local cairo = require("lgi").cairo
+local base = require("wibox.widget.base")
 
 describe("wibox.widget.imagebox", function()
     local widget
@@ -40,6 +41,19 @@ describe("wibox.widget.imagebox", function()
             assert.is.equal(2, redraw_needed)
             assert.is.equal(2, layout_changed)
         end)
+    end)
+
+    it("applies resize before upscale and downscale", function()
+        -- `pairs()` order is random across runs, so this only failed some of
+        -- the time before `resize` was applied first.
+        local w = base.make_widget_declarative {
+            resize = true,
+            upscale = false,
+            widget = imagebox,
+        }
+
+        assert.is_false(w._private.upscale)
+        assert.is_true(w._private.downscale)
     end)
 end)
 

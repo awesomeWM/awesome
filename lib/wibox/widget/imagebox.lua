@@ -59,6 +59,10 @@ end
 
 local imagebox = { mt = {} }
 
+-- `resize = true` also sets `upscale` and `downscale`, so the declarative
+-- syntax must apply it first.
+imagebox._declarative_shorthands = { resize = true }
+
 local rsvg_handle_cache = setmetatable({}, { __mode = 'k' })
 local stylesheet_cache = {}
 
