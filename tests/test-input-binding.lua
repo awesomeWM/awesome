@@ -7,6 +7,17 @@ local test_client = require( "_client"         )
 local akeyboard   = require( "awful.keyboard"  )
 local amouse      = require( "awful.mouse"     )
 
+-- Count the test clients, so the cleanup steps don't run before a client
+-- which was spawned is managed (it would then outlive the cleanup).
+local spawned, managed = 0, 0
+local function spawn_test_client()
+    spawned = spawned + 1
+    test_client("myclient")
+end
+client.connect_signal("request::manage", function(c)
+    if c.class == "myclient" then managed = managed + 1 end
+end)
+
 local module = {
     key    = require( "awful.key"    ),
     button = require( "awful.button" )
@@ -89,7 +100,7 @@ for _, type_name in ipairs { "key", "button" } do
         if (not pressed[2]) or (not released[2]) then return end
 
         -- Spawn a client.
-        test_client("myclient")
+        spawn_test_client()
 
         return true
     end)
@@ -241,26 +252,33 @@ for _, type_name in ipairs { "key", "button" } do
 
             return true
         end)
+    end
 
-        -- Cleanup (otherwise there is a race with the root.buttons tests)
-        table.insert(steps, function(count)
-            if #mouse.screen.clients ~= 0 then
-                if count > 5 then
-                    -- It's stuck, kill it.
-                    test_client.terminate()
-                else
-                    for _, c in pairs(client.get()) do
-                        c:kill()
-                    end
+    -- Cleanup (otherwise there is a race with the root.buttons tests). This
+    -- also has to wait for the client spawned by the iterations which don't
+    -- use it.
+    local kill_attempts = 0
+    table.insert(steps, function()
+        -- The client might not be there yet.
+        if managed < spawned then return end
+
+        if #mouse.screen.clients ~= 0 then
+            kill_attempts = kill_attempts + 1
+            if kill_attempts > 5 then
+                -- It's stuck, kill it.
+                test_client.terminate()
+            else
+                for _, c in pairs(client.get()) do
+                    c:kill()
                 end
-
-
-                return
             end
 
-            return true
-        end)
-    end
+
+            return
+        end
+
+        return true
+    end)
 end
 
 local exe1, exe2, exe3, exe4 = false, false, false, false
@@ -286,7 +304,7 @@ table.insert(steps, function()
     amouse.append_client_mousebinding(new2)
 
     -- Spawn a client.
-    test_client("myclient")
+    spawn_test_client()
 
     return true
 end)
