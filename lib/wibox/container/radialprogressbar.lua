@@ -22,6 +22,10 @@ local default_outline_width  = 2
 
 local radialprogressbar = { mt = {} }
 
+-- `paddings` sets all sides, so the declarative syntax must apply it before
+-- `left_padding`, `right_padding`, `top_padding` and `bottom_padding`.
+radialprogressbar._declarative_shorthands = { paddings = true }
+
 --- The progressbar border background color.
 --
 -- @beautiful beautiful.radialprogressbar_border_color
