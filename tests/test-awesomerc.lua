@@ -17,6 +17,14 @@ local function get_c_and_t()
     return c, t
 end
 
+-- `emulate_key_combination` releases and then presses again the modifiers
+-- which are active when it is called. If the previous combination wasn't
+-- processed yet, some of its modifiers would remain pressed. Its effects
+-- are also only visible once the events are processed.
+local function keys_processed()
+    return #awesome._active_modifiers == 0
+end
+
 local function num_pairs(container_table)
   local number_of_items = 0
   for _, _ in pairs(container_table) do
@@ -68,7 +76,7 @@ local steps = {
         local _, t = get_c_and_t()
 
         -- Give awesome some time
-        if not old_c.ontop then return nil end
+        if not (keys_processed() and old_c.ontop) then return nil end
 
         assert(old_c.ontop)
 
@@ -85,7 +93,7 @@ local steps = {
     function()
         local _, t = get_c_and_t()
 
-        assert(t.master_width_factor == 0.55)
+        if not (keys_processed() and t.master_width_factor == 0.55) then return end
 
         -- Now, test the master_count
         assert(t.master_count == 1)
@@ -100,13 +108,12 @@ local steps = {
     function()
         local _, t = get_c_and_t()
 
-        assert(t.master_count == 2)
+        if not (keys_processed() and t.master_count == 2) then return end
 
         -- Now, test the column_count
         assert(t.column_count == 1)
 
         awful.keyboard.emulate_key_combination({modkey, "Control"}, "h")
-        awful.keyboard.emulate_key_combination({modkey, "Shift"  }, "l")
         awesome.sync()
 
         return true
@@ -116,7 +123,19 @@ local steps = {
     function()
         local _, t = get_c_and_t()
 
-        assert(t.column_count == 2)
+        if not (keys_processed() and t.column_count == 2) then return end
+
+        awful.keyboard.emulate_key_combination({modkey, "Shift"  }, "l")
+        awesome.sync()
+
+        return true
+    end,
+
+    -- The number of master client should be back to 1
+    function()
+        local _, t = get_c_and_t()
+
+        if not (keys_processed() and t.master_count == 1) then return end
 
         -- Now, test the switching tag
         assert(t.index == 1)
@@ -129,6 +148,9 @@ local steps = {
 
     -- The tag index should now be 2
     function()
+        -- Otherwise the tag could change after `view_only()`.
+        if not keys_processed() then return end
+
         local tags = mouse.screen.tags
         --     local t = awful.screen.focused().selected_tag
 
