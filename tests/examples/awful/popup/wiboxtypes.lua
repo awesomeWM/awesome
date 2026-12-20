@@ -70,9 +70,10 @@ require("gears.timer").run_delayed_calls_now()
 p._drawable._do_redraw()
 
 require("gears.timer").delayed_call(function()
-    -- Get the 4th textbox
-    local list = p:find_widgets(30, 40)
-    mouse.coords {x= 120, y=225}
+    -- Get the "Selected" textbox. It is the middle row, so look in the middle
+    -- of the popup. A fixed position would depend on the font height.
+    local list = p:find_widgets(30, math.floor(p.height / 2))
+    mouse.coords {x= 120, y= p.y + math.floor(p.height / 2)}
     mouse.push_history()
     local textboxinstance = list[#list]
 
