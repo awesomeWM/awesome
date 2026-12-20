@@ -17,6 +17,10 @@ local gtable = require("gears.table")
 
 local margin = { mt = {} }
 
+-- `margins` sets all sides, so the declarative syntax must apply it before
+-- `left`, `right`, `top` and `bottom`.
+margin._declarative_shorthands = { margins = true }
+
 -- Draw a margin layout
 function margin:draw(_, cr, width, height)
     local x = self._private.left

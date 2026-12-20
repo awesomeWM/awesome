@@ -731,6 +731,18 @@ local function parse_table(t, leave_empty)
     return max, attributes, widgets
 end
 
+-- Set a single declarative attribute. Only used for `_declarative_shorthands`,
+-- the main loop in `drill()` is inlined.
+local function apply_attribute(l, attr, val)
+    if l["set_"..attr] then
+        l["set_"..attr](l, val)
+    elseif type(l[attr]) == "function" then
+        l[attr](l, val)
+    else
+        l[attr] = val
+    end
+end
+
 -- Recursively build a container from a declarative table.
 local function drill(ids, content)
     if not content then return end
@@ -757,6 +769,22 @@ local function drill(ids, content)
     -- Set layout attributes.
     -- This has to be done before the widgets are added because it might affect
     -- the output.
+    --
+    -- Some properties overlap others. For example, `wibox.container.margin`
+    -- `margins` sets all 4 sides. They are listed in `_declarative_shorthands`
+    -- and set first, otherwise `{ margins = 10, top = 30 }` would randomly
+    -- ignore `top`, since the `pairs()` order changes from run to run.
+    local shorthands = rawget(l, "_declarative_shorthands")
+
+    if shorthands then
+        for attr in pairs(shorthands) do
+            if attributes[attr] ~= nil then
+                apply_attribute(l, attr, attributes[attr])
+                attributes[attr] = nil
+            end
+        end
+    end
+
     for attr, val in pairs(attributes) do
         if l["set_"..attr] then
             l["set_"..attr](l, val)
