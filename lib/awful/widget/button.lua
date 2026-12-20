@@ -19,12 +19,37 @@ local gtable = require("gears.table")
 
 local button = { mt = {} }
 
+-- Turn any image accepted by `wibox.widget.imagebox` (a file name, SVG data,
+-- an rsvg handle or a cairo surface) into a cairo surface.
+local function load_surface(image)
+    local ib = imagebox()
+
+    if image == nil or not ib:set_image(image) then
+        -- Log the error and fall back to an empty surface, like before.
+        return surface.load(image)
+    end
+
+    local handle = ib._private.handle
+
+    if not handle then
+        return ib._private.image
+    end
+
+    local size = ib._private.default
+    local surf = cairo.ImageSurface(cairo.Format.ARGB32,
+        math.ceil(size.width), math.ceil(size.height))
+    handle:render_cairo(cairo.Context(surf))
+
+    return surf
+end
+
 --- Create a button widget. When clicked, the image is deplaced to make it like
 -- a real button.
 --
 -- @constructorfct awful.widget.button
 -- @tparam table args Widget arguments.
--- @tparam string args.image "image" is the image to display (mandatory).
+-- @tparam image args.image The image to display (mandatory). It can be a
+--  file name, SVG data, an rsvg handle or a cairo surface.
 -- @tparam table args.buttons The buttons.
 -- @return A textbox widget configured as a button.
 function button.new(args)
@@ -39,7 +64,7 @@ function button.new(args)
     local img_press
 
     function w:set_image(image)
-        img_release = surface.load(image)
+        img_release = load_surface(image)
         img_press = img_release:create_similar(cairo.Content.COLOR_ALPHA, img_release.width, img_release.height)
         local cr = cairo.Context(img_press)
         cr:set_source_surface(img_release, 2, 2)
