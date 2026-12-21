@@ -790,9 +790,15 @@ function tooltip.new(args)
         end
     end
 
-    -- Apply the properties
+    -- Apply the properties. `margins` sets all sides, so it has to be set
+    -- before `margins_leftright` and `margins_topbottom`, otherwise the
+    -- `pairs()` order would randomly decide which one wins.
+    if args.margins ~= nil then
+        self.margins = args.margins
+    end
+
     for k, v in pairs(args) do
-        if tooltip["set_"..k] then
+        if k ~= "margins" and tooltip["set_"..k] then
             self[k] = v
         end
     end

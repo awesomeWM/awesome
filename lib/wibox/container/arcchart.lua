@@ -20,6 +20,10 @@ local beautiful = require("beautiful"        )
 
 local arcchart = { mt = {} }
 
+-- `paddings` sets all sides, so the declarative syntax must apply it before
+-- `left_padding`, `right_padding`, `top_padding` and `bottom_padding`.
+arcchart._declarative_shorthands = { paddings = true }
+
 --- The progressbar border background color.
 -- @beautiful beautiful.arcchart_border_color
 -- @param color

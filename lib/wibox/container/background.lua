@@ -163,6 +163,13 @@ end
 -- Calling this function replace the normal code path is a "less correct", but
 -- more widely compatible version.
 function background._use_fallback_algorithm()
+    -- Before cairo 1.17.6, the SVG backend ignored the CTM when applying a
+    -- mask. Newer versions honor it (as the SVG specification requires), so
+    -- the mask below, which is drawn in device space, must then be applied
+    -- with an identity matrix. This is only used by the documentation, so the
+    -- check is done here rather than in the normal code path.
+    local mask_uses_ctm = cairo.version > 11704
+
     background.before_draw_children = function(self, _, cr, width, height)
         local bw    = self._private.shape_border_width or 0
         local shape = self._private.shape or gshape.rectangle
@@ -228,6 +235,12 @@ function background._use_fallback_algorithm()
             mask:flush()
 
             cr:set_source(color(self._private.shape_border_color or self._private.foreground or beautiful.fg_normal))
+            -- The mask was drawn in device space (mask_cr:set_matrix(mat)),
+            -- so apply it in device space too.
+            if mask_uses_ctm then
+                cr:identity_matrix()
+            end
+
             cr:mask_surface(mask, 0,0)
             cr:restore()
         end

@@ -15,7 +15,7 @@ local steps = {
             awful.spawn("xterm")
             awful.spawn("xterm")
             awful.spawn("xterm")
-        else
+        elseif #client.get() == 3 then
             local cleft = client.get()[1]
             local cright = client.get()[3]
             client.get()[2].focusable = false

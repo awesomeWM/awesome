@@ -57,6 +57,22 @@ describe("wibox.container.margin", function()
             )
         end)
     end)
+
+    it("applies margins before a single side", function()
+        -- `pairs()` order is random across runs, so this only failed some of
+        -- the time before `margins` was applied first.
+        local widget = base.make_widget_declarative {
+            top     = 30,
+            left    = 5,
+            margins = 10,
+            widget  = margin,
+        }
+
+        assert.is.equal(30, widget.top)
+        assert.is.equal(5 , widget.left)
+        assert.is.equal(10, widget.right)
+        assert.is.equal(10, widget.bottom)
+    end)
 end)
 
 -- vim: filetype=lua:expandtab:shiftwidth=4:tabstop=8:softtabstop=4:textwidth=80

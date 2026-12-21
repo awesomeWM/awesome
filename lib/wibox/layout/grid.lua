@@ -45,6 +45,10 @@ local properties = {
 
 local dir_properties = { "spacing", "homogeneous", "expand" }
 
+-- These set both the `horizontal_` and `vertical_` variants, so the
+-- declarative syntax must apply them first.
+grid._declarative_shorthands = { spacing = true, homogeneous = true, expand = true }
+
 
 
 --- Set the preferred orientation of the grid layout.
