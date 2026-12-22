@@ -113,10 +113,16 @@ ewmh_client_update_frame_extents(lua_State *L)
     client_t *c = luaA_checkudata(L, 1, &client_class);;
     uint32_t extents[4];
 
-    extents[0] = c->border_width + c->titlebar[CLIENT_TITLEBAR_LEFT].size;
-    extents[1] = c->border_width + c->titlebar[CLIENT_TITLEBAR_RIGHT].size;
-    extents[2] = c->border_width + c->titlebar[CLIENT_TITLEBAR_TOP].size;
-    extents[3] = c->border_width + c->titlebar[CLIENT_TITLEBAR_BOTTOM].size;
+    extents[0] = extents[1] = extents[2] = extents[3] = c->border_width;
+
+    /* The titlebars are hidden while the client is fullscreen. */
+    if(!c->fullscreen)
+    {
+        extents[0] += c->titlebar[CLIENT_TITLEBAR_LEFT].size;
+        extents[1] += c->titlebar[CLIENT_TITLEBAR_RIGHT].size;
+        extents[2] += c->titlebar[CLIENT_TITLEBAR_TOP].size;
+        extents[3] += c->titlebar[CLIENT_TITLEBAR_BOTTOM].size;
+    }
 
     xcb_change_property(globalconf.connection, XCB_PROP_MODE_REPLACE,
             c->window, _NET_FRAME_EXTENTS, XCB_ATOM_CARDINAL, 32, 4, extents);
@@ -255,6 +261,7 @@ ewmh_init_lua(void)
     luaA_class_connect_signal(L, &client_class, "property::titlebar_bottom" , ewmh_client_update_frame_extents);
     luaA_class_connect_signal(L, &client_class, "property::titlebar_right" , ewmh_client_update_frame_extents);
     luaA_class_connect_signal(L, &client_class, "property::titlebar_left" , ewmh_client_update_frame_extents);
+    luaA_class_connect_signal(L, &client_class, "property::fullscreen" , ewmh_client_update_frame_extents);
     luaA_class_connect_signal(L, &client_class, "property::border_width" , ewmh_client_update_frame_extents);
     luaA_class_connect_signal(L, &client_class, "request::manage", ewmh_client_update_frame_extents);
     /* NET_CURRENT_DESKTOP handling */
