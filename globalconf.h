@@ -164,6 +164,8 @@ typedef struct
         client_t *client;
         /** Is there a focus change pending? */
         bool need_update;
+        /** Sequence number of our latest SetInputFocus request (0: none yet) */
+        uint32_t last_request;
         /** When nothing has the input focus, this window actually is focused */
         xcb_window_t window_no_focus;
     } focus;
