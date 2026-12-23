@@ -20,6 +20,11 @@ local mode      = "live"
 local req       = "request::geometry"
 local callbacks = {enter={}, move={}, leave={}}
 
+-- X11 stores positions as signed and sizes as unsigned 16 bit integers.
+-- `c:geometry()` raises an error for anything outside of those ranges.
+local MIN_COORD, MAX_COORD = -32768, 32767
+local MIN_SIZE , MAX_SIZE  = 1, 65535
+
 local cursors = {
     ["mouse.move"               ] = "fleur",
     ["mouse.resize"             ] = "cross",
@@ -224,6 +229,10 @@ local function handler(_, client, context, args) --luacheck: no unused_args
     end, cursor)
 end
 
+local function clamp(value, min, max)
+    return value and math.max(min, math.min(max, value))
+end
+
 function module._resize_handler(c, context, hints)
     if hints and context and context:find("mouse.*") then
         -- This handler only handle the floating clients. If the client is tiled,
@@ -233,10 +242,10 @@ function module._resize_handler(c, context, hints)
 
         if (lay and lay == floating) or c.floating then
             c:geometry {
-                x      = hints.x,
-                y      = hints.y,
-                width  = hints.width,
-                height = hints.height,
+                x      = clamp(hints.x, MIN_COORD, MAX_COORD),
+                y      = clamp(hints.y, MIN_COORD, MAX_COORD),
+                width  = clamp(hints.width, MIN_SIZE, MAX_SIZE),
+                height = clamp(hints.height, MIN_SIZE, MAX_SIZE),
             }
         elseif lay and lay.resize_handler then
             lay.resize_handler(c, context, hints)
