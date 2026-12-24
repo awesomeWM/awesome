@@ -267,6 +267,51 @@ table.insert(steps, function()
 
     assert_geometry(c, 380, 250, 400, 400)
 
+    -- Start a mouse movement transaction with the left mouse button,
+    -- but with button = 0 to indicate the lack of a specified button
+    click(360, 230)
+    c:emit_signal("request::mouse_move", "test", {
+        button = 0,
+        mouse_pos = { x = 360, y = 230 }
+    })
+
+    return true
+end)
+
+table.insert(steps, function()
+    if not signal_buffer["request::mouse_move"] then return end
+
+    assert_signal("request::mouse_move", function(_, args)
+        assert(args.button      == 0)
+        assert(args.mouse_pos.x == 360)
+        assert(args.mouse_pos.y == 230)
+    end)
+
+    -- Move the window somewhere else and release the left mouse button
+    drag(400, 400)
+    unclick()
+
+    return true
+end)
+
+table.insert(steps, function()
+    local c = client.get()[1]
+
+    assert_geometry(c, 420, 420, 400, 400)
+
+    -- Window should no longer follow the mouse
+    drag(300, 300)
+
+    return true
+end)
+
+table.insert(steps, function()
+    local c = client.get()[1]
+
+    if mousegrabber.isrunning() then return end
+
+    assert_geometry(c, 420, 420, 400, 400)
+
     -- Reset the client geometry for the next set of tests
     reset_geometry(c)
 

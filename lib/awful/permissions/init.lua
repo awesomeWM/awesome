@@ -607,7 +607,7 @@ function permissions.client_mouse_move(c, context, args)
             x = center_pos.x - args.mouse_pos.x,
             y = center_pos.y - args.mouse_pos.y
         },
-        mouse_buttons = {args.button}
+        mouse_buttons = args.button ~= 0 and {args.button} or {}
     })
 end
 
@@ -647,7 +647,7 @@ function permissions.client_mouse_resize(c, context, args)
             x = args.mouse_pos.x - corner_pos.x,
             y = args.mouse_pos.y - corner_pos.y
         },
-        mouse_buttons = {args.button}
+        mouse_buttons = args.button ~= 0 and {args.button} or {}
     })
 end
 
