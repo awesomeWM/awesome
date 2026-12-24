@@ -1928,8 +1928,9 @@ client_focus_refresh(void)
      * the previously focused client actually gets unfocused. Alternatively, the
      * new client gets the input focus.
      */
-    xcb_set_input_focus(globalconf.connection, XCB_INPUT_FOCUS_PARENT,
-                        win, globalconf.timestamp);
+    globalconf.focus.last_request =
+        xcb_set_input_focus(globalconf.connection, XCB_INPUT_FOCUS_PARENT,
+                            win, globalconf.timestamp).sequence;
 
     /* Do this last, because client_unban() might set it to true */
     globalconf.focus.need_update = false;

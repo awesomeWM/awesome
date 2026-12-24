@@ -690,6 +690,40 @@ event_handle_enternotify(xcb_enter_notify_event_t *ev)
     }
 }
 
+/** Check if a FocusIn event was superseded by our latest SetInputFocus.
+ *
+ * Events that the server generated before it processed our latest request do not
+ * tell us anything about the outcome of that request. Acting on them would make
+ * us believe that a client has the input focus while it is somewhere else, and
+ * nothing would ever correct that.
+ *
+ * \param ev The event.
+ * \return True if the event is outdated and has to be ignored.
+ */
+static bool
+event_focusin_is_stale(xcb_focus_in_event_t *ev)
+{
+    uint32_t sequence = ((xcb_generic_event_t *) ev)->full_sequence;
+    uint32_t last = globalconf.focus.last_request;
+
+    /* This is last <= sequence, but handles wrap-around, see should_ignore() */
+    if(last == 0 || last == sequence || last - sequence >= UINT32_MAX / 2)
+        return false;
+
+    /* The server ignores our request if the focus was changed with a newer
+     * timestamp in the meantime, e.g. by a client calling XSetInputFocus(). In
+     * that case this event is still accurate. We are not told about ignored
+     * requests, so ask where the focus really is.
+     */
+    xcb_get_input_focus_reply_t *reply = xcb_get_input_focus_reply(
+            globalconf.connection,
+            xcb_get_input_focus(globalconf.connection), NULL);
+    bool has_focus = reply && reply->focus == ev->event;
+    p_delete(&reply);
+
+    return !has_focus;
+}
+
 /** The focus in event handler.
  * \param ev The event.
  */
@@ -725,7 +759,8 @@ event_handle_focusin(xcb_focus_in_event_t *ev)
             if((c = client_getbywin(ev->event))) {
                 /* If there is still a pending focus change, do it now. */
                 client_focus_refresh();
-                client_focus_update(c);
+                if(!event_focusin_is_stale(ev))
+                    client_focus_update(c);
             }
           }
         /* all other events are ignored */

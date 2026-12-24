@@ -415,6 +415,10 @@ add_dependencies(test-systray generated_sources)
 target_link_libraries(test-systray
     ${AWESOME_COMMON_REQUIRED_LDFLAGS} ${AWESOME_REQUIRED_LDFLAGS})
 
+add_executable(test-focus-stale tests/test-focus-stale.c)
+target_link_libraries(test-focus-stale
+    ${AWESOME_COMMON_REQUIRED_LDFLAGS} ${AWESOME_REQUIRED_LDFLAGS})
+
 if(DO_COVERAGE)
     set(TESTS_RUN_ENV DO_COVERAGE=1)
 endif()
@@ -431,6 +435,7 @@ add_custom_target(check-integration
     DEPENDS ${PROJECT_AWE_NAME}
     USES_TERMINAL)
 add_dependencies(check-integration test-gravity)
+add_dependencies(check-integration test-focus-stale)
 add_custom_target(check-themes
     ${CMAKE_COMMAND} -E env CMAKE_BINARY_DIR='${CMAKE_BINARY_DIR}' LUA='${LUA_EXECUTABLE}' ${TESTS_RUN_ENV} ./tests/themes/run.sh
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
