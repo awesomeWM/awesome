@@ -1997,9 +1997,10 @@ client_geometry_refresh(void)
         area_t real_geometry = c->geometry;
         if (c->parked)
         {
-            /* Just outside the top left corner of the root window */
-            geometry.x = -(geometry.width + 2 * c->border_width);
-            geometry.y = -(geometry.height + 2 * c->border_width);
+            /* Outside the top left corner of the root window, with a gap as
+             * big as the client so that compositor shadows stay hidden too */
+            geometry.x = -2 * (geometry.width + 2 * c->border_width);
+            geometry.y = -2 * (geometry.height + 2 * c->border_width);
         }
         if (!c->fullscreen)
         {
