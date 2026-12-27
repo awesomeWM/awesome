@@ -174,25 +174,35 @@ add_check("no longer fullscreen while parked", "parked", function()
     c.fullscreen = false
 end)
 
--- Minimized and hidden clients are unmapped
-for _, prop in ipairs { "minimized", "hidden" } do
-    add_check(prop .. " while parked", "unmapped", function()
+-- Hidden clients are parked, but minimized clients are unmapped
+for prop, state in pairs { minimized = "unmapped", hidden = "parked" } do
+    add_check(prop .. " while parked", state, function()
         c[prop] = true
     end)
     add_check("not " .. prop .. " on a hidden tag", "parked", function()
         c[prop] = false
     end)
     add_check("shown after being " .. prop, "visible", show)
-    add_check(prop .. " while visible", "unmapped", function()
+    add_check(prop .. " while visible", state, function()
         c[prop] = true
     end)
-    add_check(prop .. " and on a hidden tag", "unmapped", hide)
-    add_check(prop .. " and on a visible tag", "unmapped", show)
+    add_check(prop .. " and on a hidden tag", state, hide)
+    add_check(prop .. " and on a visible tag", state, show)
     add_check("not " .. prop .. " on a visible tag", "visible", function()
         c[prop] = false
     end)
     add_check("hidden after being " .. prop, "parked", hide)
 end
+add_check("minimized and hidden", "unmapped", function()
+    c.minimized = true
+    c.hidden = true
+end)
+add_check("hidden but no longer minimized", "parked", function()
+    c.minimized = false
+end)
+add_check("no longer hidden", "parked", function()
+    c.hidden = false
+end)
 
 -- Other ways to get (un)banned
 add_check("moved to the selected tag", "visible", function()

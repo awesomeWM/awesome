@@ -733,7 +733,8 @@ lua_class_t client_class;
  */
 
 /**
- * Define if the client must be hidden (Never mapped, invisible in taskbar).
+ * Define if the client must be hidden (Not mapped unless `keep_mapped` is
+ * set, invisible in taskbar).
  *
  * @property hidden
  * @tparam[opt=false] boolean hidden
@@ -1235,14 +1236,14 @@ lua_class_t client_class;
  */
 
 /**
- * Keep the client mapped while its tags are not selected.
+ * Keep the client mapped while its tags are not selected or it is hidden.
  *
- * Normally, AwesomeWM unmaps clients when none of their tags are selected.
- * Screen sharing and recording software can't capture an unmapped window, so
- * the stream turns black or freezes when you switch to another tag.
+ * Normally, AwesomeWM unmaps clients when none of their tags are selected or
+ * when they are `hidden`. Screen sharing and recording software can't capture
+ * an unmapped window, so the stream turns black or freezes.
  *
  * When this property is `true`, the client is moved off-screen instead, so it
- * can still be captured. It is moved back once one of its tags is selected.
+ * can still be captured. It is moved back once it is visible again.
  *
  * For example, to keep sharing the focused client while using another tag:
  *
@@ -1250,7 +1251,7 @@ lua_class_t client_class;
  *
  * Please note that:
  *
- * * Minimized and hidden clients are still unmapped.
+ * * Minimized clients are still unmapped.
  * * The client may keep rendering while off-screen, which can use more CPU,
  *   GPU and battery. It is better to only enable this when needed.
  * * This doesn't guarantee that the client keeps rendering. The compositor or
@@ -1818,7 +1819,7 @@ void client_ban_unfocus(client_t *c)
 void
 client_ban(client_t *c)
 {
-    bool park = c->keep_mapped && !c->minimized && !c->hidden;
+    bool park = c->keep_mapped && !c->minimized;
 
     if(c->isbanned && c->parked == park)
         return;
