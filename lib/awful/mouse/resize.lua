@@ -13,6 +13,7 @@ local aplace = require("awful.placement")
 local capi = {mousegrabber = mousegrabber, client = client}
 local beautiful = require("beautiful")
 local floating = require("awful.layout.suit.floating")
+local gmath = require("gears.math")
 
 local module = {}
 
@@ -21,7 +22,9 @@ local req       = "request::geometry"
 local callbacks = {enter={}, move={}, leave={}}
 
 -- X11 stores positions as signed and sizes as unsigned 16 bit integers.
--- `c:geometry()` raises an error for anything outside of those ranges.
+-- `c:geometry()` raises an error for anything outside of those ranges. These
+-- are the same limits as `MIN_X11_COORDINATE`, `MAX_X11_COORDINATE`,
+-- `MIN_X11_SIZE` and `MAX_X11_SIZE` in `common/xutil.h`.
 local MIN_COORD, MAX_COORD = -32768, 32767
 local MIN_SIZE , MAX_SIZE  = 1, 65535
 
@@ -229,10 +232,6 @@ local function handler(_, client, context, args) --luacheck: no unused_args
     end, cursor)
 end
 
-local function clamp(value, min, max)
-    return value and math.max(min, math.min(max, value))
-end
-
 function module._resize_handler(c, context, hints)
     if hints and context and context:find("mouse.*") then
         -- This handler only handle the floating clients. If the client is tiled,
@@ -242,10 +241,10 @@ function module._resize_handler(c, context, hints)
 
         if (lay and lay == floating) or c.floating then
             c:geometry {
-                x      = clamp(hints.x, MIN_COORD, MAX_COORD),
-                y      = clamp(hints.y, MIN_COORD, MAX_COORD),
-                width  = clamp(hints.width, MIN_SIZE, MAX_SIZE),
-                height = clamp(hints.height, MIN_SIZE, MAX_SIZE),
+                x      = gmath.clamp(hints.x, MIN_COORD, MAX_COORD),
+                y      = gmath.clamp(hints.y, MIN_COORD, MAX_COORD),
+                width  = gmath.clamp(hints.width, MIN_SIZE, MAX_SIZE),
+                height = gmath.clamp(hints.height, MIN_SIZE, MAX_SIZE),
             }
         elseif lay and lay.resize_handler then
             lay.resize_handler(c, context, hints)

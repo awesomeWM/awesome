@@ -93,4 +93,15 @@ function gmath.sign(x)
     end
 end
 
+--- Limit a number to a range.
+-- @tparam number|nil value The number to limit.
+-- @tparam number min The lowest allowed value.
+-- @tparam number max The highest allowed value.
+-- @treturn number|nil `min` if the value is below the range, `max` if it is
+--  above it and the value itself otherwise. A `nil` value stays `nil`.
+-- @staticfct gears.math.clamp
+function gmath.clamp(value, min, max)
+    return value and math.max(min, math.min(max, value))
+end
+
 return gmath
