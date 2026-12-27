@@ -1253,6 +1253,8 @@ lua_class_t client_class;
  * * Minimized and hidden clients are still unmapped.
  * * The client may keep rendering while off-screen, which can use more CPU,
  *   GPU and battery. It is better to only enable this when needed.
+ * * This doesn't guarantee that the client keeps rendering. The compositor or
+ *   the client itself may stop drawing while it is off-screen.
  *
  * @property keep_mapped
  * @tparam[opt=false] boolean keep_mapped
