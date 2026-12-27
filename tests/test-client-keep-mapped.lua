@@ -11,22 +11,23 @@ local signal_count = 0
 -- Ask the X server about the client, because awesome always reports the
 -- position that the client has while it is visible.
 local function get_x11_state()
-    local frame_mapped, window_mapped, x, y = c:_x11_state()
+    local state = c:_x11_state()
+    local frame = state.frame
 
-    if not frame_mapped then
+    if frame.map_state == "unmapped" then
         return "unmapped"
-    elseif not window_mapped then
+    elseif state.window.map_state == "unmapped" then
         return "mapped without its content"
     end
 
-    local bw = 2 * c.border_width
-    if x + c.width + bw <= 0 and y + c.height + bw <= 0 then
+    local bw = 2 * frame.border_width
+    if frame.x + frame.width + bw <= 0 and frame.y + frame.height + bw <= 0 then
         return "parked"
-    elseif x == c.x and y == c.y then
+    elseif frame.x == c.x and frame.y == c.y then
         return "visible"
     end
 
-    return string.format("unexpected position %d,%d", x, y)
+    return string.format("unexpected position %d,%d", frame.x, frame.y)
 end
 
 local steps = {}

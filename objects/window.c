@@ -505,6 +505,69 @@ LUA_OBJECT_EXPORT_PROPERTY(window, window_t, window, lua_pushinteger)
 LUA_OBJECT_EXPORT_PROPERTY(window, window_t, border_color, luaA_pushcolor)
 LUA_OBJECT_EXPORT_PROPERTY(window, window_t, border_width, lua_pushinteger)
 
+/* Push a table with what the X server knows about a window, or nil. */
+static void
+window_push_x11_state(lua_State *L, xcb_window_t window)
+{
+    static const char * const map_states[] =
+    {
+        [XCB_MAP_STATE_UNMAPPED] = "unmapped",
+        [XCB_MAP_STATE_UNVIEWABLE] = "unviewable",
+        [XCB_MAP_STATE_VIEWABLE] = "viewable",
+    };
+    xcb_get_window_attributes_cookie_t attr_c =
+        xcb_get_window_attributes(globalconf.connection, window);
+    xcb_get_geometry_cookie_t geom_c =
+        xcb_get_geometry(globalconf.connection, window);
+    xcb_get_window_attributes_reply_t *attr =
+        xcb_get_window_attributes_reply(globalconf.connection, attr_c, NULL);
+    xcb_get_geometry_reply_t *geom =
+        xcb_get_geometry_reply(globalconf.connection, geom_c, NULL);
+
+    if(attr && geom)
+    {
+        lua_createtable(L, 0, 6);
+        lua_pushstring(L, map_states[attr->map_state]);
+        lua_setfield(L, -2, "map_state");
+        lua_pushinteger(L, geom->x);
+        lua_setfield(L, -2, "x");
+        lua_pushinteger(L, geom->y);
+        lua_setfield(L, -2, "y");
+        lua_pushinteger(L, geom->width);
+        lua_setfield(L, -2, "width");
+        lua_pushinteger(L, geom->height);
+        lua_setfield(L, -2, "height");
+        lua_pushinteger(L, geom->border_width);
+        lua_setfield(L, -2, "border_width");
+    }
+    else
+        lua_pushnil(L);
+
+    p_delete(&attr);
+    p_delete(&geom);
+}
+
+/* Ask the X server about the state of a window object. This is only meant for
+ * the tests, since awesome's own state is what they want to check against.
+ * Returns a table with the entry "window" and, if there is one, "frame".
+ */
+static int
+luaA_window_x11_state(lua_State *L)
+{
+    window_t *window = luaA_checkudata(L, 1, &window_class);
+
+    lua_createtable(L, 0, 2);
+    window_push_x11_state(L, window->window);
+    lua_setfield(L, -2, "window");
+    if(window->frame_window != XCB_NONE)
+    {
+        window_push_x11_state(L, window->frame_window);
+        lua_setfield(L, -2, "frame");
+    }
+
+    return 1;
+}
+
 void
 window_class_setup(lua_State *L)
 {
@@ -517,6 +580,7 @@ window_class_setup(lua_State *L)
     {
         { "struts", luaA_window_struts },
         { "_buttons", luaA_window_buttons },
+        { "_x11_state", luaA_window_x11_state },
         { "set_xproperty", luaA_window_set_xproperty },
         { "get_xproperty", luaA_window_get_xproperty },
         { NULL, NULL }
