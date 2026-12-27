@@ -787,7 +787,8 @@ lua_class_t client_class;
  */
 
 /**
- * Define if the client must be hidden (Never mapped, invisible in taskbar).
+ * Define if the client must be hidden (Not mapped unless `keep_mapped` is
+ * set, invisible in taskbar).
  *
  * @property hidden
  * @tparam[opt=false] boolean hidden
@@ -1289,6 +1290,35 @@ lua_class_t client_class;
  */
 
 /**
+ * Keep the client mapped while its tags are not selected or it is hidden.
+ *
+ * Normally, AwesomeWM unmaps clients when none of their tags are selected or
+ * when they are `hidden`. Screen sharing and recording software can't capture
+ * an unmapped window, so the stream turns black or freezes.
+ *
+ * When this property is `true`, the client is moved off-screen instead, so it
+ * can still be captured. It is moved back once it is visible again.
+ *
+ * For example, to keep sharing the focused client while using another tag:
+ *
+ *    client.focus.keep_mapped = true
+ *
+ * Please note that:
+ *
+ * * Minimized clients are still unmapped.
+ * * The client may keep rendering while off-screen, which can use more CPU,
+ *   GPU and battery. It is better to only enable this when needed.
+ * * This doesn't guarantee that the client keeps rendering. The compositor or
+ *   the client itself may stop drawing while it is off-screen.
+ *
+ * @property keep_mapped
+ * @tparam[opt=false] boolean keep_mapped
+ * @propemits false false
+ * @see minimized
+ * @see hidden
+ */
+
+/**
  * Indicate if the client is modal.
  *
  * A transient window is a client that "belongs" to another
@@ -1581,6 +1611,7 @@ static area_t titlebar_get_area(client_t *c, client_titlebar_t bar);
 static drawable_t *titlebar_get_drawable(lua_State *L, client_t *c, int cl_idx, client_titlebar_t bar);
 static void client_resize_do(client_t *c, area_t geometry);
 static void client_set_maximized_common(lua_State *L, int cidx, bool s, const char* type, const int val);
+static void client_geometry_refresh(void);
 
 /** Collect a client.
  * \param L The Lua VM state.
@@ -1842,16 +1873,30 @@ void client_ban_unfocus(client_t *c)
 void
 client_ban(client_t *c)
 {
-    if(!c->isbanned)
+    bool park = c->keep_mapped && !c->minimized;
+
+    if(c->isbanned && c->parked == park)
+        return;
+
+    c->isbanned = true;
+
+    if(park)
     {
-        client_ignore_enterleave_events();
-        xcb_unmap_window(globalconf.connection, c->frame_window);
-        client_restore_enterleave_events();
-
-        c->isbanned = true;
-
-        client_ban_unfocus(c);
+        /* Move the frame away before mapping it, so that it never flashes */
+        c->parked = true;
+        client_geometry_refresh();
     }
+
+    client_ignore_enterleave_events();
+    if(park)
+        xcb_map_window(globalconf.connection, c->frame_window);
+    else
+        xcb_unmap_window(globalconf.connection, c->frame_window);
+    client_restore_enterleave_events();
+
+    c->parked = park;
+
+    client_ban_unfocus(c);
 }
 
 /** This is part of The Bob Marley Algorithm: we ignore enter and leave window
@@ -2008,6 +2053,13 @@ client_geometry_refresh(void)
         /* Compute the client window's and frame window's geometry */
         area_t geometry = c->geometry;
         area_t real_geometry = c->geometry;
+        if (c->parked)
+        {
+            /* Outside the top left corner of the root window, with a gap as
+             * big as the client so that compositor shadows stay hidden too */
+            geometry.x = -2 * (geometry.width + 2 * c->border_width);
+            geometry.y = -2 * (geometry.height + 2 * c->border_width);
+        }
         if (!c->fullscreen)
         {
             if ((real_geometry.width < c->titlebar[CLIENT_TITLEBAR_LEFT].size
@@ -2711,6 +2763,24 @@ client_set_sticky(lua_State *L, int cidx, bool s)
     }
 }
 
+/** Set a client keep_mapped, or not.
+ * \param L The Lua VM state.
+ * \param cidx The client index.
+ * \param s Set or not the client keep_mapped.
+ */
+void
+client_set_keep_mapped(lua_State *L, int cidx, bool s)
+{
+    client_t *c = luaA_checkudata(L, cidx, &client_class);
+
+    if(c->keep_mapped != s)
+    {
+        c->keep_mapped = s;
+        banning_need_update();
+        luaA_object_emit_signal(L, cidx, "property::keep_mapped", 0);
+    }
+}
+
 /** Set a client focusable, or not.
  * \param L The Lua VM state.
  * \param cidx The client index.
@@ -2956,6 +3026,12 @@ client_unban(client_t *c)
         client_ignore_enterleave_events();
         xcb_map_window(globalconf.connection, c->frame_window);
         client_restore_enterleave_events();
+
+        if(c->parked)
+        {
+            c->parked = false;
+            client_geometry_refresh();
+        }
 
         c->isbanned = false;
 
@@ -3890,6 +3966,13 @@ luaA_client_set_sticky(lua_State *L, client_t *c)
 }
 
 static int
+luaA_client_set_keep_mapped(lua_State *L, client_t *c)
+{
+    client_set_keep_mapped(L, -3, luaA_checkboolean(L, -1));
+    return 0;
+}
+
+static int
 luaA_client_set_size_hints_honor(lua_State *L, client_t *c)
 {
     c->size_hints_honor = luaA_checkboolean(L, -1);
@@ -3986,6 +4069,7 @@ LUA_OBJECT_EXPORT_PROPERTY(client, client_t, urgent, lua_pushboolean)
 LUA_OBJECT_EXPORT_PROPERTY(client, client_t, above, lua_pushboolean)
 LUA_OBJECT_EXPORT_PROPERTY(client, client_t, below, lua_pushboolean)
 LUA_OBJECT_EXPORT_PROPERTY(client, client_t, sticky, lua_pushboolean)
+LUA_OBJECT_EXPORT_PROPERTY(client, client_t, keep_mapped, lua_pushboolean)
 LUA_OBJECT_EXPORT_PROPERTY(client, client_t, size_hints_honor, lua_pushboolean)
 LUA_OBJECT_EXPORT_PROPERTY(client, client_t, maximized_horizontal, lua_pushboolean)
 LUA_OBJECT_EXPORT_PROPERTY(client, client_t, maximized_vertical, lua_pushboolean)
@@ -4718,6 +4802,12 @@ client_class_setup(lua_State *L)
             .new = (lua_class_propfunc_t) luaA_client_set_sticky,
             .index = (lua_class_propfunc_t) luaA_client_get_sticky,
             .newindex = (lua_class_propfunc_t) luaA_client_set_sticky,
+        },
+        {
+            .name = "keep_mapped",
+            .new = (lua_class_propfunc_t) luaA_client_set_keep_mapped,
+            .index = (lua_class_propfunc_t) luaA_client_get_keep_mapped,
+            .newindex = (lua_class_propfunc_t) luaA_client_set_keep_mapped,
         },
         {
             .name = "size_hints_honor",
