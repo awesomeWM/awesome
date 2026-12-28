@@ -66,11 +66,48 @@ local steps = {
                 assert(c:geometry().height == 100   )
                 assert(c:geometry().width  == 100   )
 
-                c:kill()
-
                 return true
             end
         end
+    end,
+    -- Values that X11 can't store are changed to the closest valid value.
+    function()
+        local c = client.get()[1]
+
+        -- The layout must not change the geometry.
+        c.floating = true
+        c:geometry { x = 0, y = 0, width = 100, height = 100 }
+
+        local function check(new, x, y, width, height)
+            local geo = c:geometry(new)
+            assert(geo.x      == x     )
+            assert(geo.y      == y     )
+            assert(geo.width  == width )
+            assert(geo.height == height)
+        end
+
+        check({ x =  32768, y = -32769 },  32767, -32768, 100, 100)
+        check({ x = -32769, y =  32768 }, -32768,  32767, 100, 100)
+        check({ x = 0, y = 0, width = 65536, height = 0 }, 0, 0, 65535, 1)
+        check({ width = -1, height = 65536 }, 0, 0, 1, 65535)
+
+        -- The limits themselves are valid.
+        check({ x =  32767, y = -32768, width = 65535, height = 1 },
+            32767, -32768, 65535, 1)
+
+        check({ x = 0, y = 0, width = 100, height = 100 }, 0, 0, 100, 100)
+
+        -- There is no closest value for NaN.
+        assert(not pcall(function() c:geometry { x = 0/0 } end))
+        check(nil, 0, 0, 100, 100)
+
+        -- Moving a client with the mouse must not raise an error (#4143).
+        c:emit_signal("request::geometry", "mouse.move", { x = 32795, y = 0 })
+        check(nil, 32767, 0, 100, 100)
+
+        c:kill()
+
+        return true
     end,
     function()
         set_rules {
