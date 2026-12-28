@@ -3801,9 +3801,32 @@ HANDLE_TITLEBAR(right, CLIENT_TITLEBAR_RIGHT)
 HANDLE_TITLEBAR(bottom, CLIENT_TITLEBAR_BOTTOM)
 HANDLE_TITLEBAR(left, CLIENT_TITLEBAR_LEFT)
 
+/** Get a number from the geometry table and limit it to a range.
+ * \param L The Lua VM state.
+ * \param name The name of the field.
+ * \param def The value to use when the field isn't set.
+ * \param min The lowest allowed value.
+ * \param max The highest allowed value.
+ * \return The value of the field, limited to the range.
+ */
+static lua_Number
+client_geometry_get_number(lua_State *L, const char *name, lua_Number def, lua_Number min, lua_Number max)
+{
+    lua_Number value = luaA_getopt_number(L, 2, name, def);
+
+    /* NaN isn't in any range, so there is no closest value to use. */
+    if(isnan(value))
+        luaL_error(L, "invalid value for '%s' in the geometry (NaN)", name);
+
+    return MAX(min, MIN(max, value));
+}
+
 /** Return or set client geometry.
  *
  * @DOC_sequences_client_geometry1_EXAMPLE@
+ *
+ * X11 can only store positions from -32768 to 32767 and sizes from 1 to 65535.
+ * Values outside of those ranges are changed to the closest valid value.
  *
  * @tparam table|nil geo A table with new coordinates, or nil.
  * @tparam integer geo.x The horizontal position.
@@ -3828,8 +3851,8 @@ luaA_client_geometry(lua_State *L)
         area_t geometry;
 
         luaA_checktable(L, 2);
-        geometry.x = round(luaA_getopt_number_range(L, 2, "x", c->geometry.x, MIN_X11_COORDINATE, MAX_X11_COORDINATE));
-        geometry.y = round(luaA_getopt_number_range(L, 2, "y", c->geometry.y, MIN_X11_COORDINATE, MAX_X11_COORDINATE));
+        geometry.x = round(client_geometry_get_number(L, "x", c->geometry.x, MIN_X11_COORDINATE, MAX_X11_COORDINATE));
+        geometry.y = round(client_geometry_get_number(L, "y", c->geometry.y, MIN_X11_COORDINATE, MAX_X11_COORDINATE));
         if(client_isfixed(c))
         {
             geometry.width = c->geometry.width;
@@ -3837,8 +3860,8 @@ luaA_client_geometry(lua_State *L)
         }
         else
         {
-            geometry.width = ceil(luaA_getopt_number_range(L, 2, "width", c->geometry.width, MIN_X11_SIZE, MAX_X11_SIZE));
-            geometry.height = ceil(luaA_getopt_number_range(L, 2, "height", c->geometry.height, MIN_X11_SIZE, MAX_X11_SIZE));
+            geometry.width = ceil(client_geometry_get_number(L, "width", c->geometry.width, MIN_X11_SIZE, MAX_X11_SIZE));
+            geometry.height = ceil(client_geometry_get_number(L, "height", c->geometry.height, MIN_X11_SIZE, MAX_X11_SIZE));
         }
 
         client_resize(c, geometry, c->size_hints_honor);
