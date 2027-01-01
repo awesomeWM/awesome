@@ -9,6 +9,7 @@
 
 local wbase = require("wibox.widget.base")
 local drawable = require("wibox.drawable")
+local fixed = require("wibox.layout.fixed")
 local beautiful = require("beautiful")
 local gtable = require("gears.table")
 local capi = {
@@ -16,6 +17,7 @@ local capi = {
     screen = screen
 }
 local setmetatable = setmetatable
+local select = select
 local error = error
 local abs = math.abs
 
@@ -26,6 +28,8 @@ local horizontal = true
 local base_size = nil
 local reverse = false
 local display_on_screen = "primary"
+local addon_area = nil
+local xembed_fit, addon_geometry
 
 --- The systray background color.
 --
@@ -57,6 +61,12 @@ end
 function systray:draw(context, cr, width, height)
     if not should_display_on(context.screen) then
         return
+    end
+
+    -- The XEmbed icons do not use the space of the `addon_area`.
+    if select(5, addon_geometry(self, context, width, height)) then
+        local w, h = xembed_fit(width, height)
+        if horizontal then width = w else height = h end
     end
 
     local x, y, _, _ = wbase.rect_to_device_geometry(cr, 0, 0, width, height)
@@ -104,11 +114,8 @@ function systray:_kickout(context)
     capi.awesome.systray(context.wibox.drawin)
 end
 
-function systray:fit(context, width, height)
-    if not should_display_on(context.screen) then
-        return 0, 0
-    end
-
+-- The size of the XEmbed icons.
+function xembed_fit(width, height)
     local num_entries = capi.awesome.systray()
     local max_rows = math.floor(tonumber(beautiful.systray_max_rows) or 1)
     local rows = math.max(math.min(num_entries, max_rows), 1)
@@ -132,6 +139,58 @@ function systray:fit(context, width, height)
         return base * cols - spacing, base * rows - spacing
     end
     return base * rows - spacing, base * cols - spacing
+end
+
+-- The position and size of the `addon_area`, which is after the XEmbed icons.
+-- The last value is false when it is empty.
+function addon_geometry(self, context, width, height)
+    if not addon_area then
+        return nil
+    end
+    local w, h = xembed_fit(width, height)
+    local offset = horizontal and w or h
+    if offset > 0 then
+        offset = offset + (beautiful.systray_icon_spacing or 0)
+    end
+    if horizontal then
+        local aw, ah = wbase.fit_widget(self, context, addon_area,
+                                        math.max(width - offset, 0), height)
+        return offset, 0, aw, ah, aw > 0
+    end
+    local aw, ah = wbase.fit_widget(self, context, addon_area,
+                                    width, math.max(height - offset, 0))
+    return 0, offset, aw, ah, ah > 0
+end
+
+function systray:fit(context, width, height)
+    if not should_display_on(context.screen) then
+        return 0, 0
+    end
+
+    local w, h = xembed_fit(width, height)
+    local x, y, aw, ah, visible = addon_geometry(self, context, width, height)
+    if not visible then
+        return w, h
+    end
+    if horizontal then
+        return x + aw, math.max(h, ah)
+    end
+    return math.max(w, aw), y + ah
+end
+
+function systray:layout(context, width, height)
+    if not should_display_on(context.screen) then
+        return
+    end
+
+    -- The `addon_area` is placed even when it is empty, so that adding widgets
+    -- to it updates the layout.
+    local x, y = addon_geometry(self, context, width, height)
+    if x then
+        return { wbase.place_widget_at(addon_area, x, y,
+                                       math.max(width - x, 0),
+                                       math.max(height - y, 0)) }
+    end
 end
 
 -- Check if the function was called like :foo() or .foo() and do the right thing
@@ -208,6 +267,39 @@ function systray:set_screen(s)
     if instance then
         instance:emit_signal("widget::layout_changed")
         instance:emit_signal("property::screen", s)
+    end
+end
+
+--- A layout for extra widgets displayed after the system tray icons.
+--
+-- This allows other modules to add their own icons to the systray. By
+-- default, it is a `wibox.layout.fixed.horizontal` (a
+-- `wibox.layout.fixed.vertical` when the systray isn't `horizontal` when it is
+-- first used) with `beautiful.systray_icon_spacing` as spacing. It can be
+-- replaced by any widget.
+--
+--    wibox.widget.systray().addon_area:add(my_widget)
+--
+-- @property addon_area
+-- @tparam[opt=wibox.layout.fixed.horizontal] widget addon_area
+-- @propemits true false
+
+function systray:get_addon_area()
+    if not addon_area then
+        addon_area = (horizontal and fixed.horizontal or fixed.vertical)()
+        addon_area.spacing = beautiful.systray_icon_spacing or 0
+        if instance then
+            instance:emit_signal("widget::layout_changed")
+        end
+    end
+    return addon_area
+end
+
+function systray:set_addon_area(widget)
+    addon_area = get_args(self, widget)
+    if instance then
+        instance:emit_signal("widget::layout_changed")
+        instance:emit_signal("property::addon_area", addon_area)
     end
 end
 

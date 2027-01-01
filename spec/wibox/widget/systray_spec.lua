@@ -202,6 +202,81 @@ describe("wibox.widget.systray", function()
             end)
         end)
     end)
+
+    describe("addon_area", function()
+        local utils = require("wibox.test_utils")
+        local matrix = require("gears.matrix")
+
+        local function placed(widget_, x, y, width, height)
+            return {
+                _widget = widget_,
+                _matrix = matrix.create_translate(x, y),
+                _width  = width,
+                _height = height,
+            }
+        end
+
+        after_each(function()
+            widget.addon_area = nil
+            beautiful_mock.systray_icon_spacing = nil
+        end)
+
+        it("is not displayed when empty", function()
+            num_systray_icons = 2
+            assert.is.equal(0, #widget.addon_area:get_children())
+            assert.widget_fit(widget, { 100, 10 }, { 20, 10 })
+            -- It is placed anyway, so that adding widgets updates the layout.
+            assert.widget_layout(widget, { 20, 10 }, {
+                placed(widget.addon_area, 20, 0, 0, 10)
+            })
+        end)
+
+        it("is displayed after the icons", function()
+            num_systray_icons = 2
+            local w = utils.widget_stub(15, 10)
+            widget.addon_area:add(w)
+            assert.widget_fit(widget, { 100, 10 }, { 35, 10 })
+            assert.widget_layout(widget, { 35, 10 }, {
+                placed(widget.addon_area, 20, 0, 15, 10)
+            })
+
+            -- The icons only use their own space.
+            systray_arguments = nil
+            widget:draw(context, cr, 35, 10)
+            assert.is.near(systray_arguments[4], 10, 0.000001)
+        end)
+
+        it("is displayed without icons", function()
+            num_systray_icons = 0
+            widget.addon_area:add(utils.widget_stub(15, 10))
+            assert.widget_fit(widget, { 100, 10 }, { 15, 10 })
+            assert.widget_layout(widget, { 15, 10 }, {
+                placed(widget.addon_area, 0, 0, 15, 10)
+            })
+        end)
+
+        it("uses the icon spacing", function()
+            beautiful_mock.systray_icon_spacing = 10
+            num_systray_icons = 2
+            widget.addon_area:add(utils.widget_stub(15, 10))
+            widget.addon_area:add(utils.widget_stub(15, 10))
+            assert.widget_fit(widget, { 100, 10 }, { 80, 10 })
+            assert.widget_layout(widget, { 80, 10 }, {
+                placed(widget.addon_area, 40, 0, 40, 10)
+            })
+        end)
+
+        it("can be replaced", function()
+            num_systray_icons = 1
+            local w = utils.widget_stub(15, 10)
+            widget.addon_area = w
+            assert.is.equal(w, widget.addon_area)
+            assert.widget_fit(widget, { 100, 10 }, { 25, 10 })
+            assert.widget_layout(widget, { 25, 10 }, {
+                placed(w, 10, 0, 15, 10)
+            })
+        end)
+    end)
 end)
 
 -- vim: filetype=lua:expandtab:shiftwidth=4:tabstop=8:softtabstop=4:textwidth=80

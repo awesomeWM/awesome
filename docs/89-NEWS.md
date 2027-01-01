@@ -34,6 +34,9 @@ This document was last updated at commit v4.3-197-g9085ed631.
 * The `awful.widget.tasklist` and `awful.widget.taglist` will now set the
   `client` and `tag` properly respectively on each widget of the template
   automatically. This reduces the amount of boilerplate code.
+* The `wibox.widget.systray` now has an `addon_area` property, a layout
+  displayed after the system tray icons. Other modules can add their own
+  icons to it.
 
 ## Noteworthy fixes
 
